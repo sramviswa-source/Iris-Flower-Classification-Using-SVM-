@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Iris Herbarium — SVM Flower Classifier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" fill="none">
+            <path d="M14 25V12" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+            <path d="M14 14C9.5 14 6.5 11.2 6.5 7C10.8 7 14 9.8 14 14Z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" fill="currentColor" fill-opacity="0.14"/>
+            <path d="M14 14C18.5 14 21.5 11.2 21.5 7C17.2 7 14 9.8 14 14Z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" fill="currentColor" fill-opacity="0.14"/>
+            <path d="M14 11.5C12.2 8.8 12.2 5.4 14 3C15.8 5.4 15.8 8.8 14 11.5Z" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" fill="currentColor" fill-opacity="0.28"/>
+            <path d="M14 22C11.3 21.6 9.7 20.1 9 18.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <path d="M14 20.5C16.7 20.1 18.3 18.6 19 16.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">Iris Herbarium</h1>
+          <p class="brand-subtitle">Support Vector Machine Classifier</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Workspace views">
+        <button class="nav-tab active" data-tab="classify" role="tab" aria-selected="true">
+          Classify
+        </button>
+        <button class="nav-tab" data-tab="photo" role="tab" aria-selected="false">
+          Upload Photo
+        </button>
+        <button class="nav-tab" data-tab="insights" role="tab" aria-selected="false">
+          Model Insights
+        </button>
+        <button class="nav-tab" data-tab="batch" role="tab" aria-selected="false">
+          Batch CSV
+        </button>
+      </nav>
+
+      <div class="status-pill" id="activeModelBadge" title="Active SVM kernel and test accuracy">
+        <span class="status-dot"></span>
+        <span id="activeModelText">RBF · 96.67%</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== CLASSIFY VIEW ==================== -->
+    <section class="tab-panel active" id="panel-classify">
+      <div class="hero-grid">
+        <!-- Left: Measurement Controls -->
+        <div class="card controls-card">
+          <div class="card-head">
+            <div>
+              <span class="eyebrow">Input Specimen</span>
+              <h2 class="card-title">Flower Measurements</h2>
+            </div>
+            <label class="toggle-chip" title="Automatically predict as sliders move">
+              <input type="checkbox" id="livePredictToggle" checked />
+              <span>Live</span>
+            </label>
+          </div>
+
+          <div class="kernel-bar">
+            <span class="field-label">SVM Kernel</span>
+            <div class="kernel-pills" id="kernelSelector" role="radiogroup" aria-label="SVM Kernel">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="preset-bar">
+            <span class="field-label">Quick Samples</span>
+            <div class="preset-chips" id="presetButtons">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="sliders-list" id="slidersContainer">
+            <!-- Populated by JS -->
+          </div>
+
+          <div class="form-actions">
+            <button class="btn btn-primary" id="predictBtn" type="button">
+              <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+              Classify Flower
+            </button>
+            <button class="btn btn-ghost" id="saveHistoryBtn" type="button" title="Save current measurement to history">
+              Save to Log
+            </button>
+            <button class="btn btn-ghost" id="resetBtn" type="button">Reset</button>
+          </div>
+          <div class="inline-error" id="classifyError" role="alert" hidden></div>
+        </div>
+
+        <!-- Right: Prediction Output -->
+        <div class="card result-card" id="resultCard">
+          <div class="result-top">
+            <div class="specimen-frame" id="specimenFrame">
+              <img id="speciesImage" src="/static/images/setosa.jpg" alt="Predicted iris flower" />
+              <span class="specimen-tag" id="specimenTag">Iris setosa</span>
+            </div>
+
+            <div class="result-summary">
+              <span class="eyebrow">Predicted Species</span>
+              <h2 class="species-heading" id="speciesHeading">Setosa</h2>
+              <p class="species-common" id="speciesCommon">Bristle-Pointed Iris</p>
+
+              <div class="confidence-block">
+                <span class="confidence-label">Model Confidence</span>
+                <div class="confidence-value-row">
+                  <span class="confidence-value" id="confidenceValue">—</span>
+                  <span class="confidence-unit">%</span>
+                </div>
+              </div>
+
+              <div class="kernel-meta-line" id="kernelMetaLine">
+                RBF kernel · 96.67% test accuracy
+              </div>
+            </div>
+          </div>
+
+          <p class="species-description" id="speciesDescription">
+            Adjust sepal and petal measurements to classify a flower using the trained SVM model.
+          </p>
+          <p class="species-range" id="speciesRange"></p>
+
+          <div class="prob-section">
+            <div class="section-mini-head">
+              <span>Class Probabilities</span>
+              <span class="mono-subtle">Platt-calibrated SVM</span>
+            </div>
+            <div class="prob-bars" id="probBars">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="consensus-section">
+            <div class="section-mini-head">
+              <span>All 4 Kernels on This Sample</span>
+              <span class="mono-subtle" id="consensusBadge">4 / 4 agree</span>
+            </div>
+            <div class="consensus-grid" id="consensusGrid">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Decision Boundary Explorer -->
+      <div class="card viz-card">
+        <div class="viz-head">
+          <div>
+            <span class="eyebrow">Feature Space Explorer</span>
+            <h2 class="card-title">2D SVM Decision Boundary</h2>
+            <p class="card-subtitle">
+              All 150 Iris samples with your live input marked by the crosshair pin.
+              <span id="boundaryAccuracyNote"></span>
+            </p>
+          </div>
+
+          <div class="viz-controls">
+            <div class="select-group">
+              <label for="xAxisSelect">X-Axis</label>
+              <select id="xAxisSelect"></select>
+            </div>
+            <div class="select-group">
+              <label for="yAxisSelect">Y-Axis</label>
+              <select id="yAxisSelect"></select>
+            </div>
+            <label class="toggle-chip">
+              <input type="checkbox" id="showRegionsToggle" checked />
+              <span>Regions</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="showSupportVectorsToggle" />
+              <span>Support Vectors</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="highlightTestToggle" checked />
+              <span>Test Split</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="boundaryCanvas"></canvas>
+          <div class="canvas-tooltip" id="canvasTooltip" hidden></div>
+          <div class="canvas-loading" id="canvasLoading" hidden>Computing boundary…</div>
+        </div>
+
+        <div class="viz-legend">
+          <div class="legend-items">
+            <span class="legend-item"><i class="dot dot-setosa"></i> Setosa</span>
+            <span class="legend-item"><i class="dot dot-versicolor"></i> Versicolor</span>
+            <span class="legend-item"><i class="dot dot-virginica"></i> Virginica</span>
+            <span class="legend-sep"></span>
+            <span class="legend-item"><i class="shape-circle"></i> Train (120)</span>
+            <span class="legend-item"><i class="shape-diamond"></i> Test (30)</span>
+            <span class="legend-item"><i class="shape-ring"></i> Support Vector</span>
+            <span class="legend-item"><i class="shape-cross"></i> Your Input</span>
+          </div>
+          <span class="legend-hint">Hover any point to inspect measurements</span>
+        </div>
+      </div>
+
+      <!-- Recent Predictions Log -->
+      <div class="card history-card">
+        <div class="card-head compact">
+          <div>
+            <span class="eyebrow">Session Log</span>
+            <h2 class="card-title">Recent Predictions</h2>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="clearHistoryBtn" type="button">Clear Log</button>
+        </div>
+        <div class="history-list" id="historyList">
+          <p class="empty-state">No saved classifications yet. Click <strong>Save to Log</strong> to pin a specimen.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== UPLOAD PHOTO VIEW ==================== -->
+    <section class="tab-panel" id="panel-photo">
+      <div class="hero-grid">
+        <!-- Left: Image Upload Card -->
+        <div class="card controls-card">
+          <div class="card-head">
+            <div>
+              <span class="eyebrow">Image Input</span>
+              <h2 class="card-title">Upload Flower Photo</h2>
+              <p class="card-subtitle">Drop a JPG, PNG, or WEBP flower photo to identify which Iris species it matches.</p>
+            </div>
+          </div>
+
+          <div class="kernel-bar">
+            <span class="field-label">SVM Kernel</span>
+            <div class="kernel-pills" id="photoKernelSelector" role="radiogroup" aria-label="SVM Kernel for image classification">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="upload-dropzone" id="photoDropzone" tabindex="0" role="button" aria-label="Upload flower photo">
+            <input type="file" id="photoFileInput" accept="image/*" hidden />
+            <div class="upload-empty" id="photoEmptyState">
+              <div class="upload-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M4 16.5v1.25A2.25 2.25 0 006.25 20h11.5A2.25 2.25 0 0020 17.75V16.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <p class="upload-title">Drag &amp; drop a flower photo here</p>
+              <p class="upload-sub">or click to browse from your device (max 12 MB)</p>
+            </div>
+            <div class="upload-preview" id="photoPreviewWrap" hidden>
+              <img id="photoPreviewImg" src="" alt="Uploaded flower preview" />
+              <div class="upload-file-meta">
+                <span id="photoFileName">flower.jpg</span>
+                <button class="btn btn-ghost btn-sm" id="photoRemoveBtn" type="button">Change Photo</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="preset-bar">
+            <span class="field-label">Try Reference Specimens</span>
+            <div class="preset-chips">
+              <button class="preset-chip" type="button" data-photo-sample="setosa">Test Setosa</button>
+              <button class="preset-chip" type="button" data-photo-sample="versicolor">Test Versicolor</button>
+              <button class="preset-chip" type="button" data-photo-sample="virginica">Test Virginica</button>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button class="btn btn-primary" id="photoPredictBtn" type="button" disabled>
+              Identify Flower
+            </button>
+            <button class="btn btn-ghost" id="photoClearBtn" type="button">Clear</button>
+          </div>
+          <div class="inline-error" id="photoError" role="alert" hidden></div>
+
+          <p class="photo-model-note">
+            Uses a companion <strong>visual SVM classifier</strong> trained on petal hue, color moments,
+            yellow crest, veining energy, and foreground shape from the 3 Iris reference specimens.
+            For best results, upload a clear close-up photo of the flower.
+          </p>
+        </div>
+
+        <!-- Right: Prediction Result Card -->
+        <div class="card result-card" id="photoResultCard">
+          <div class="photo-placeholder" id="photoResultEmpty">
+            <div class="upload-icon muted" aria-hidden="true">
+              <svg viewBox="0 0 28 28" fill="none">
+                <path d="M14 25V12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M14 14C9.5 14 6.5 11.2 6.5 7C10.8 7 14 9.8 14 14Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                <path d="M14 14C18.5 14 21.5 11.2 21.5 7C17.2 7 14 9.8 14 14Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                <path d="M14 11.5C12.2 8.8 12.2 5.4 14 3C15.8 5.4 15.8 8.8 14 11.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <h3 class="photo-placeholder-title">Waiting for a Flower Photo</h3>
+            <p class="photo-placeholder-sub">
+              Upload any flower image on the left or click a reference specimen button to see the predicted species, probabilities, and visual analysis.
+            </p>
+          </div>
+
+          <div id="photoResultBody" hidden>
+            <div class="result-top">
+              <div class="specimen-frame">
+                <img id="photoRefImage" src="/static/images/setosa.jpg" alt="Matched iris species" />
+                <span class="specimen-tag" id="photoSpecimenTag">Iris setosa</span>
+              </div>
+
+              <div class="result-summary">
+                <span class="eyebrow">Predicted Species</span>
+                <h2 class="species-heading" id="photoSpeciesHeading">Setosa</h2>
+                <p class="species-common" id="photoSpeciesCommon">Bristle-Pointed Iris</p>
+
+                <div class="confidence-block">
+                  <span class="confidence-label">Model Confidence</span>
+                  <div class="confidence-value-row">
+                    <span class="confidence-value" id="photoConfidenceValue">—</span>
+                    <span class="confidence-unit">%</span>
+                  </div>
+                </div>
+
+                <div class="kernel-meta-line" id="photoKernelMetaLine">
+                  RBF visual SVM · Match score —
+                </div>
+              </div>
+            </div>
+
+            <div class="photo-warning" id="photoWarning" hidden></div>
+
+            <p class="species-description" id="photoSpeciesDescription"></p>
+
+            <div class="visual-profile-strip" id="photoVisualProfile">
+              <!-- Populated by JS -->
+            </div>
+
+            <div class="prob-section">
+              <div class="section-mini-head">
+                <span>Class Probabilities</span>
+                <span class="mono-subtle">Visual SVM (HSV + shape)</span>
+              </div>
+              <div class="prob-bars" id="photoProbBars">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <div class="consensus-section">
+              <div class="section-mini-head">
+                <span>All 4 Kernels on This Photo</span>
+                <span class="mono-subtle" id="photoConsensusBadge">4 / 4 agree</span>
+              </div>
+              <div class="consensus-grid" id="photoConsensusGrid">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODEL INSIGHTS VIEW ==================== -->
+    <section class="tab-panel" id="panel-insights">
+      <div class="kpi-grid" id="kpiGrid">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="insights-grid">
+        <!-- Kernel Accuracy Comparison -->
+        <div class="card">
+          <div class="card-head compact">
+            <div>
+              <span class="eyebrow">Hyperparameter Comparison</span>
+              <h2 class="card-title">SVM Kernel Accuracy</h2>
+              <p class="card-subtitle">Click a kernel bar to switch the active model across the app.</p>
+            </div>
+          </div>
+          <div class="kernel-chart" id="kernelComparisonChart">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Confusion Matrix Heatmap -->
+        <div class="card">
+          <div class="card-head compact">
+            <div>
+              <span class="eyebrow">Test Set Evaluation (30 samples)</span>
+              <h2 class="card-title">Confusion Matrix</h2>
+              <p class="card-subtitle" id="cmSubtitle">Showing RBF kernel predictions</p>
+            </div>
+          </div>
+          <div class="cm-container" id="confusionMatrixContainer">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Classification Report -->
+      <div class="card">
+        <div class="card-head compact">
+          <div>
+            <span class="eyebrow">Per-Class Metrics</span>
+            <h2 class="card-title">Classification Report</h2>
+            <p class="card-subtitle" id="reportSubtitle">Precision, recall, F1-score, and support on the stratified 20% test split</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="classificationReportTable">
+            <thead>
+              <tr>
+                <th>Class / Summary</th>
+                <th class="num">Precision</th>
+                <th class="num">Recall</th>
+                <th class="num">F1-Score</th>
+                <th class="num">Support</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Dataset Statistics -->
+      <div class="card">
+        <div class="card-head compact">
+          <div>
+            <span class="eyebrow">Dataset Profile</span>
+            <h2 class="card-title">Feature Summary & Balance</h2>
+            <p class="card-subtitle">UCI Iris dataset · 150 samples · 0 missing values · StandardScaler normalization</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="datasetStatsTable">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th class="num">Min</th>
+                <th class="num">Mean</th>
+                <th class="num">Max</th>
+                <th class="num">Std Dev</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== BATCH CSV VIEW ==================== -->
+    <section class="tab-panel" id="panel-batch">
+      <div class="card">
+        <div class="card-head compact">
+          <div>
+            <span class="eyebrow">Bulk Classification</span>
+            <h2 class="card-title">Batch CSV Prediction</h2>
+            <p class="card-subtitle">
+              Upload a CSV or paste rows with 4 columns:
+              <code>sepal_length, sepal_width, petal_length, petal_width</code>
+            </p>
+          </div>
+          <div class="batch-top-actions">
+            <button class="btn btn-ghost btn-sm" id="loadSampleBatchBtn" type="button">Load Sample Rows</button>
+            <label class="btn btn-ghost btn-sm file-btn">
+              Upload CSV
+              <input type="file" id="batchFileInput" accept=".csv,text/csv" hidden />
+            </label>
+          </div>
+        </div>
+
+        <textarea
+          id="batchInput"
+          class="batch-textarea"
+          rows="7"
+          placeholder="sepal_length,sepal_width,petal_length,petal_width&#10;5.1,3.5,1.4,0.2&#10;6.0,2.9,4.5,1.5&#10;6.8,3.3,6.0,2.5"
+        ></textarea>
+
+        <div class="form-actions">
+          <button class="btn btn-primary" id="runBatchBtn" type="button">Run Batch Prediction</button>
+          <button class="btn btn-ghost" id="downloadBatchBtn" type="button" disabled>Download Results CSV</button>
+          <button class="btn btn-ghost" id="clearBatchBtn" type="button">Clear</button>
+        </div>
+
+        <div class="inline-error" id="batchError" role="alert" hidden></div>
+      </div>
+
+      <div class="card" id="batchResultsCard" hidden>
+        <div class="card-head compact">
+          <div>
+            <span class="eyebrow">Batch Output</span>
+            <h2 class="card-title">Predictions Summary</h2>
+          </div>
+          <div class="batch-summary-pills" id="batchSummaryPills"></div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="batchResultsTable">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th class="num">Sepal L</th>
+                <th class="num">Sepal W</th>
+                <th class="num">Petal L</th>
+                <th class="num">Petal W</th>
+                <th>Predicted Species</th>
+                <th class="num">Confidence</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Built from <code>Iris_Flower_Classification_Using_SVM.ipynb</code> · scikit-learn SVC + StandardScaler + Flask</span>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
